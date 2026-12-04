@@ -1,0 +1,18 @@
+# Vagas
+
+Interface para filtrar as vagas publicadas em [velrino/jobs](https://github.com/velrino/jobs/issues)
+por stack (busca no título e na descrição), senioridade e modalidade (remota, híbrida, presencial).
+
+**Site:** https://sumiallan.github.io/vagas/
+
+Os dados são atualizados de hora em hora pelo GitHub Actions (`.github/workflows/pages.yml`),
+que baixa só as vagas novas ou alteradas desde a última execução.
+
+## Rodar localmente
+
+```bash
+python atualizar_dados.py   # gera vagas_data.js (use --completo para ignorar o cache)
+python vagas.py             # lista as vagas remotas no terminal / gera .md e .csv
+```
+
+Depois abra `vagas.html` no navegador.

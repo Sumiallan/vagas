@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vagas — velrino/jobs</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1c2128; --muted: #636c76; --line: #e3e6ea;
+    --accent: #2563eb; --accent-soft: #e8efff; --mark: #fff1a8; --chip: #f0f2f5;
+    --remote: #0f7b4f; --hybrid: #a15c00; --onsite: #8a3ffc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --panel: #171b21; --text: #e6e9ed; --muted: #95a0ab; --line: #2a3038;
+      --accent: #6b9bff; --accent-soft: #1d2a45; --mark: #6b5a00; --chip: #222831;
+      --remote: #3ccf8e; --hybrid: #f0a64a; --onsite: #b48cff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  .layout { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); padding: 20px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  main { padding: 20px 28px; max-width: 1000px; }
+  h1 { font-size: 18px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 18px; }
+  .grupo { margin-bottom: 18px; }
+  .grupo > label, .titulo-grupo { display: block; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
+  input[type=text], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+  input[type=text]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .dica { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .linha { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--text); padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--chip); color: var(--text); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; user-select: none; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip small { opacity: .7; margin-left: 3px; }
+  .check { display: flex; align-items: center; gap: 8px; padding: 2px 0; cursor: pointer; }
+  .check small { color: var(--muted); margin-left: auto; }
+  .limpar { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; font: inherit; }
+  .topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .total { font-size: 15px; }
+  .total b { font-size: 20px; }
+  .ordem { display: flex; align-items: center; gap: 8px; }
+  .ordem select { width: auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .card-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .nivel { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .cargo { font-weight: 600; font-size: 15px; color: var(--text); text-decoration: none; }
+  .cargo:hover { text-decoration: underline; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 2px; display: flex; gap: 6px 14px; flex-wrap: wrap; }
+  .work-remote { color: var(--remote); font-weight: 600; }
+  .work-hybrid { color: var(--hybrid); font-weight: 600; }
+  .work-on-site { color: var(--onsite); font-weight: 600; }
+  .techs { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .tech { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--chip); color: var(--muted); }
+  .tech.hit { background: var(--mark); color: var(--text); font-weight: 600; }
+  .trecho { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+  .det h4 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .04em; }
+  .det p { margin: 0; white-space: pre-wrap; }
+  .det a { color: var(--accent); word-break: break-all; }
+  .mais { display: block; margin: 16px auto; padding: 10px 20px; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 8px; cursor: pointer; font: inherit; }
+  .vazio { text-align: center; color: var(--muted); padding: 60px 0; }
+  .erro { padding: 40px; max-width: 600px; margin: auto; }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    main { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <h1>Vagas de tecnologia</h1>
+    <div class="sub" id="atualizado"></div>
+
+    <div class="grupo">
+      <label for="busca">Stack / palavras-chave</label>
+      <input type="text" id="busca" placeholder="ex.: php, laravel" autocomplete="off">
+      <div class="dica">Busca no título e na descrição. Separe vários termos com vírgula.</div>
+      <div class="linha">
+        <div class="seg" id="modoBusca">
+          <button data-v="any" class="on" title="A vaga precisa citar pelo menos um dos termos">qualquer termo</button>
+          <button data-v="all" title="A vaga precisa citar todos os termos">todos</button>
+        </div>
+        <div class="seg" id="ondeBusca">
+          <button data-v="tudo" class="on">título + descrição</button>
+          <button data-v="titulo">só título</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grupo">
+      <span class="titulo-grupo">Stacks populares</span>
+      <div class="chips" id="stacksPop"></div>
+    </div>
+
+    <div class="grupo">
+      <span class="titulo-grupo">Modalidade</span>
+      <div id="modalidades"></div>
+    </div>
+
+    <div class="grupo">
+      <span class="titulo-grupo">Senioridade</span>
+      <div class="chips" id="niveis"></div>
+    </div>
+
+    <div class="grupo">
+      <label for="area">Área</label>
+      <select id="area"></select>
+    </div>
+
+    <div class="grupo">
+      <label for="regiao">Região</label>
+      <select id="regiao"></select>
+    </div>
+
+    <div class="grupo">
+      <label for="tipo">Contrato</label>
+      <select id="tipo"></select>
+    </div>
+
+    <button class="limpar" id="limpar">Limpar filtros</button>
+  </aside>
+
+  <main>
+    <div class="topo">
+      <div class="total" id="total"></div>
+      <div class="ordem">
+        <label for="ordem">Ordenar por</label>
+        <select id="ordem">
+          <option value="nivel-asc">Senioridade (júnior → sênior)</option>
+          <option value="nivel-desc">Senioridade (sênior → júnior)</option>
+          <option value="recentes">Mais recentes</option>
+          <option value="empresa">Empresa (A–Z)</option>
+        </select>
+      </div>
+    </div>
+    <div id="lista"></div>
+    <button class="mais" id="mais" hidden>Mostrar mais</button>
+  </main>
+</div>
+
+<script src="vagas_data.js"></script>
+<script>
+(() => {
+  if (!window.DADOS) {
+    document.body.innerHTML = '<div class="erro"><h2>Dados não encontrados</h2><p>Rode <code>python atualizar_dados.py</code> na mesma pasta deste arquivo e recarregue a página.</p></div>';
+    return;
+  }
+
+  const NIVEIS = ["intern", "entry-level", "junior", "mid", "senior", "staff", "principal", "lead", "manager", "unspecified"];
+  const NIVEL_PT = { intern: "Estágio", "entry-level": "Entry-level", junior: "Júnior", mid: "Pleno", senior: "Sênior",
+    staff: "Staff", principal: "Principal", lead: "Lead", manager: "Gestão", unspecified: "Não informado" };
+  const WORK_PT = { remote: "Remota", hybrid: "Híbrida", "on-site": "Presencial", unspecified: "Não informado" };
+  const AREA_PT = { backend: "Backend", frontend: "Frontend", fullstack: "Fullstack", mobile: "Mobile", platform: "Plataforma / DevOps",
+    "ai-ml": "IA / ML", architecture: "Arquitetura", security: "Segurança", qa: "QA", embedded: "Embarcados",
+    "game-development": "Games", "visual-design": "Design visual", "it-support": "Suporte de TI", data: "Dados",
+    design: "Design", product: "Produto", operations: "Operações", it: "TI", engineering: "Engenharia", unspecified: "Não informado" };
+  const POR_PAGINA = 60;
+
+  const vagas = DADOS.vagas.map(v => ({
+    ...v,
+    nivelIdx: NIVEIS.indexOf(v.nivel) < 0 ? NIVEIS.length : NIVEIS.indexOf(v.nivel),
+    textoTitulo: v.cargo,
+    textoTudo: [v.cargo, v.empresa, v.resp, v.req, v.cond].join("\n"),
+  }));
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const contar = (campo) => vagas.reduce((m, v) => (m[v[campo]] = (m[v[campo]] || 0) + 1, m), {});
+
+  // ---------- estado (salvo no navegador) ----------
+  const PADRAO = { busca: "", modo: "any", onde: "tudo", work: ["remote"], niveis: [], area: "", regiao: "", tipo: "", ordem: "nivel-asc" };
+  let st = { ...PADRAO, ...JSON.parse(localStorage.getItem("vagas-filtros") || "{}") };
+  let mostrando = POR_PAGINA;
+  const salvar = () => localStorage.setItem("vagas-filtros", JSON.stringify(st));
+
+  // ---------- montar controles ----------
+  $("atualizado").textContent = `${vagas.length} vagas abertas · dados de ${DADOS.atualizado}`;
+
+  const cWork = contar("work");
+  $("modalidades").innerHTML = ["remote", "hybrid", "on-site", "unspecified"].map(w =>
+    `<label class="check"><input type="checkbox" value="${w}"> ${WORK_PT[w]} <small>${cWork[w] || 0}</small></label>`).join("");
+
+  const cNivel = contar("nivel");
+  $("niveis").innerHTML = NIVEIS.filter(n => cNivel[n]).map(n =>
+    `<span class="chip" data-v="${n}">${NIVEL_PT[n]}<small>${cNivel[n]}</small></span>`).join("");
+
+  const preencherSelect = (id, campo, nomes = {}) => {
+    const c = contar(campo);
+    $(id).innerHTML = `<option value="">Todas</option>` + Object.keys(c)
+      .sort((a, b) => c[b] - c[a])
+      .map(k => `<option value="${esc(k)}">${esc(nomes[k] || k)} (${c[k]})</option>`).join("");
+  };
+  preencherSelect("area", "area", AREA_PT);
+  preencherSelect("regiao", "regiao");
+  preencherSelect("tipo", "tipo");
+
+  const cTech = {};
+  vagas.forEach(v => v.techs.forEach(t => cTech[t] = (cTech[t] || 0) + 1));
+  $("stacksPop").innerHTML = Object.entries(cTech).sort((a, b) => b[1] - a[1]).slice(0, 24)
+    .map(([t, n]) => `<span class="chip" data-v="${esc(t)}">${esc(t)}<small>${n}</small></span>`).join("");
+
+  function sincronizarControles() {
+    $("busca").value = st.busca;
+    document.querySelectorAll("#modoBusca button").forEach(b => b.classList.toggle("on", b.dataset.v === st.modo));
+    document.querySelectorAll("#ondeBusca button").forEach(b => b.classList.toggle("on", b.dataset.v === st.onde));
+    document.querySelectorAll("#modalidades input").forEach(i => i.checked = st.work.includes(i.value));
+    document.querySelectorAll("#niveis .chip").forEach(c => c.classList.toggle("on", st.niveis.includes(c.dataset.v)));
+    const termos = termosBusca().map(t => t.toLowerCase());
+    document.querySelectorAll("#stacksPop .chip").forEach(c => c.classList.toggle("on", termos.includes(c.dataset.v.toLowerCase())));
+    $("area").value = st.area; $("regiao").value = st.regiao; $("tipo").value = st.tipo; $("ordem").value = st.ordem;
+  }
+
+  // ---------- busca ----------
+  const termosBusca = () => st.busca.split(",").map(t => t.trim()).filter(Boolean);
+  // Limite de "palavra" que funciona com termos como c#, .net, node.js, c++
+  const regexTermo = t => new RegExp(`(?<![\\p{L}\\p{N}_])${escRe(t)}(?![\\p{L}\\p{N}_])`, "giu");
+
+  function filtrar() {
+    const termos = termosBusca();
+    const rxs = termos.map(regexTermo);
+    const res = [];
+    for (const v of vagas) {
+      if (st.work.length && !st.work.includes(v.work)) continue;
+      if (st.niveis.length && !st.niveis.includes(v.nivel)) continue;
+      if (st.area && v.area !== st.area) continue;
+      if (st.regiao && v.regiao !== st.regiao) continue;
+      if (st.tipo && v.tipo !== st.tipo) continue;
+      if (rxs.length) {
+        const txt = st.onde === "titulo" ? v.textoTitulo : v.textoTudo;
+        const hits = rxs.map(rx => (rx.lastIndex = 0, rx.test(txt)));
+        if (st.modo === "all" ? !hits.every(Boolean) : !hits.some(Boolean)) continue;
+      }
+      res.push(v);
+    }
+    const ord = {
+      "nivel-asc": (a, b) => a.nivelIdx - b.nivelIdx || b.data.localeCompare(a.data),
+      "nivel-desc": (a, b) => (a.nivel === "unspecified") - (b.nivel === "unspecified") || b.nivelIdx - a.nivelIdx || b.data.localeCompare(a.data),
+      "recentes": (a, b) => b.data.localeCompare(a.data) || b.n - a.n,
+      "empresa": (a, b) => a.empresa.localeCompare(b.empresa, "pt"),
+    }[st.ordem];
+    return { res: res.sort(ord), rxs, termos };
+  }
+
+  function destacar(texto, rxs) {
+    let html = esc(texto);
+    rxs.forEach(rx => {
+      const r = new RegExp(rx.source, "giu");
+      html = html.replace(r, m => `<mark>${m}</mark>`);
+    });
+    return html;
+  }
+
+  function trecho(v, rxs) {
+    for (const campo of [v.req, v.resp, v.cond]) {
+      for (const rx of rxs) {
+        const r = new RegExp(rx.source, "iu");
+        const m = r.exec(campo);
+        if (m) {
+          const ini = Math.max(0, m.index - 90), fim = Math.min(campo.length, m.index + m[0].length + 110);
+          return (ini > 0 ? "…" : "") + destacar(campo.slice(ini, fim), rxs) + (fim < campo.length ? "…" : "");
+        }
+      }
+    }
+    return "";
+  }
+
+  function card(v, rxs, termos) {
+    const termosL = termos.map(t => t.toLowerCase());
+    const techs = v.techs.map(t => `<span class="tech${termosL.includes(t.toLowerCase()) ? " hit" : ""}">${esc(t)}</span>`).join("");
+    const tr = rxs.length ? trecho(v, rxs) : "";
+    const sec = (titulo, txt) => txt ? `<h4>${titulo}</h4><p>${destacar(txt, rxs)}</p>` : "";
+    const link = /^https?:\/\//.test(v.link) ? `<h4>Candidatura</h4><p><a href="${esc(v.link)}" target="_blank" rel="noopener">${esc(v.link)}</a></p>` : "";
+    return `<article class="card">
+      <div class="card-top">
+        <span class="nivel">${NIVEL_PT[v.nivel] || esc(v.nivel)}</span>
+        <a class="cargo" href="${esc(v.url)}" target="_blank" rel="noopener">${destacar(v.cargo, rxs)}</a>
+      </div>
+      <div class="meta">
+        <span><b>${esc(v.empresa)}</b></span>
+        <span class="work-${esc(v.work)}">${WORK_PT[v.work] || esc(v.work)}</span>
+        <span>${esc(v.local)}</span>
+        <span>${esc(AREA_PT[v.area] || v.area)}</span>
+        <span>${esc(v.data)}</span>
+      </div>
+      ${techs ? `<div class="techs">${techs}</div>` : ""}
+      ${tr ? `<div class="trecho">${tr}</div>` : ""}
+      <details><summary>Ver detalhes</summary><div class="det">
+        ${sec("Responsabilidades", v.resp)}${sec("Requisitos", v.req)}${sec("Salário", v.salario)}${sec("Condições", v.cond)}${link}
+      </div></details>
+    </article>`;
+  }
+
+  function render() {
+    salvar();
+    sincronizarControles();
+    const { res, rxs, termos } = filtrar();
+    const porNivel = {};
+    res.forEach(v => porNivel[v.nivel] = (porNivel[v.nivel] || 0) + 1);
+    const resumo = NIVEIS.filter(n => porNivel[n]).map(n => `${NIVEL_PT[n]}: ${porNivel[n]}`).join(" · ");
+    $("total").innerHTML = `<b>${res.length}</b> vaga${res.length === 1 ? "" : "s"}` +
+      (resumo ? `<div class="dica">${resumo}</div>` : "");
+    $("lista").innerHTML = res.length
+      ? res.slice(0, mostrando).map(v => card(v, rxs, termos)).join("")
+      : `<div class="vazio">Nenhuma vaga com esses filtros.</div>`;
+    $("mais").hidden = res.length <= mostrando;
+    $("mais").textContent = `Mostrar mais (${res.length - mostrando} restantes)`;
+  }
+
+  const atualizar = (fn) => { fn(); mostrando = POR_PAGINA; render(); };
+
+  // ---------- eventos ----------
+  let t;
+  $("busca").addEventListener("input", e => { clearTimeout(t); t = setTimeout(() => atualizar(() => st.busca = e.target.value), 200); });
+  $("modoBusca").addEventListener("click", e => e.target.dataset.v && atualizar(() => st.modo = e.target.dataset.v));
+  $("ondeBusca").addEventListener("click", e => e.target.dataset.v && atualizar(() => st.onde = e.target.dataset.v));
+  $("modalidades").addEventListener("change", () => atualizar(() =>
+    st.work = [...document.querySelectorAll("#modalidades input:checked")].map(i => i.value)));
+  $("niveis").addEventListener("click", e => {
+    const c = e.target.closest(".chip"); if (!c) return;
+    atualizar(() => st.niveis = st.niveis.includes(c.dataset.v) ? st.niveis.filter(n => n !== c.dataset.v) : [...st.niveis, c.dataset.v]);
+  });
+  $("stacksPop").addEventListener("click", e => {
+    const c = e.target.closest(".chip"); if (!c) return;
+    const termos = termosBusca();
+    const i = termos.findIndex(x => x.toLowerCase() === c.dataset.v.toLowerCase());
+    if (i >= 0) termos.splice(i, 1); else termos.push(c.dataset.v);
+    atualizar(() => st.busca = termos.join(", "));
+  });
+  ["area", "regiao", "tipo", "ordem"].forEach(id => $(id).addEventListener("change", e => atualizar(() => st[id] = e.target.value)));
+  $("limpar").addEventListener("click", () => atualizar(() => st = { ...PADRAO }));
+  $("mais").addEventListener("click", () => { mostrando += POR_PAGINA; render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
