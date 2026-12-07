@@ -3,6 +3,16 @@
 Interface para filtrar as vagas publicadas em [velrino/jobs](https://github.com/velrino/jobs/issues)
 por stack (busca no título e na descrição), senioridade e modalidade (remota, híbrida, presencial).
 
+Além do velrino/jobs, o site junta vagas de tecnologia publicadas a partir de 2026 em outras fontes,
+sem repetir a mesma vaga:
+
+- **Murais de vagas no GitHub** (`fontes_extras.py`): backend-br, frontendbr, DevOps-Brasil, dotnetdevbr,
+  soujava, rustdevbr, phpdevbr, react-brasil, CocoaHeadsBrasil, datascience-br, backend-pt, Sylision,
+  HUNT IT e outros murais de comunidade.
+- **Quadros de vagas remotas na web** (`fontes_web.py`): Remotive, Remote OK, Himalayas, Jobicy e
+  We Work Remotely — só vagas remotas abertas a quem está no Brasil, na América Latina ou no mundo todo.
+  Cada vaga leva para a página original e cita a fonte. Essas APIs são consultadas no máximo a cada 6 horas.
+
 **Site:** https://sumiallan.github.io/vagas/
 
 Os dados são atualizados de hora em hora pelo GitHub Actions (`.github/workflows/pages.yml`),

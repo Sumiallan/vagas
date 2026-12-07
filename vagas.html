@@ -290,6 +290,7 @@
         <div class="campo"><label for="area">Área</label><select id="area"></select></div>
         <div class="campo"><label for="regiao">Região</label><select id="regiao"></select></div>
         <div class="campo"><label for="tipo">Contrato</label><select id="tipo"></select></div>
+        <div class="campo"><label for="fonte">Fonte</label><select id="fonte"></select></div>
       </div>
     </div>
     <div class="painel-rodape">
@@ -346,7 +347,7 @@
     argentina: "Argentina", chile: "Chile", colombia: "Colômbia", "costa-rica": "Costa Rica", mexico: "México", india: "Índia",
     uae: "Emirados Árabes", vietnam: "Vietnã", unspecified: "Não informado" };
   const TIPO_PT = { "full-time": "Tempo integral", "part-time": "Meio período", contract: "Contrato / PJ", permanent: "Efetivo",
-    internship: "Estágio", apprenticeship: "Aprendiz", unspecified: "Não informado" };
+    internship: "Estágio", clt: "CLT", apprenticeship: "Aprendiz", unspecified: "Não informado" };
   const POR_PAGINA = 40;
 
   const IC = {
@@ -370,6 +371,7 @@
     let h = 0; for (const c of v.empresa) h = (h * 31 + c.charCodeAt(0)) % 360;
     return {
       ...v,
+      origem: !v.fonte || v.fonte.includes("/") ? "GitHub" : v.fonte,
       nivelIdx: NIVEIS.indexOf(v.nivel) < 0 ? NIVEIS.length : NIVEIS.indexOf(v.nivel),
       textoTudo: [v.cargo, v.empresa, v.resp, v.req, v.cond].join("\n"),
       hue: h,
@@ -390,7 +392,7 @@
   };
 
   // ---------- estado ----------
-  const PADRAO = { busca: "", modo: "any", onde: "tudo", work: ["remote"], niveis: [], area: "", regiao: "", tipo: "", ordem: "nivel-asc" };
+  const PADRAO = { busca: "", modo: "any", onde: "tudo", work: ["remote"], niveis: [], area: "", regiao: "", tipo: "", fonte: "", ordem: "nivel-asc" };
   let st = { ...PADRAO, ...JSON.parse(localStorage.getItem("vagas-filtros") || "{}") };
   let mostrando = POR_PAGINA;
   const salvar = () => localStorage.setItem("vagas-filtros", JSON.stringify(st));
@@ -414,6 +416,7 @@
   preencherSelect("area", "area", AREA_PT, "Todas as áreas");
   preencherSelect("regiao", "regiao", REGIAO_PT, "Todas as regiões");
   preencherSelect("tipo", "tipo", TIPO_PT, "Todos os contratos");
+  preencherSelect("fonte", "origem", {}, "Todas as fontes");
 
   const cTech = {};
   vagas.forEach(v => v.techs.forEach(t => cTech[t] = (cTech[t] || 0) + 1));
@@ -434,6 +437,7 @@
       if (st.area && v.area !== st.area) continue;
       if (st.regiao && v.regiao !== st.regiao) continue;
       if (st.tipo && v.tipo !== st.tipo) continue;
+      if (st.fonte && v.origem !== st.fonte) continue;
       if (rxs.length) {
         const txt = st.onde === "titulo" ? v.cargo : v.textoTudo;
         const hits = rxs.map(rx => (rx.lastIndex = 0, rx.test(txt)));
@@ -493,7 +497,7 @@
       <div class="card-acoes">
         <button class="btn toggle-det" aria-expanded="false">Detalhes ${IC.seta}</button>
         <a class="btn btn-primario" href="${esc(candidatar)}" target="_blank" rel="noopener">Candidatar ${IC.ext}</a>
-        <a class="issue" href="${esc(v.url)}" target="_blank" rel="noopener">#${v.n} no GitHub</a>
+        <a class="issue" href="${esc(v.url)}" target="_blank" rel="noopener">${v.origem === "GitHub" ? `#${v.n} no GitHub` : `Ver no ${esc(v.fonte)}`}</a>
       </div>
       <div class="det">
         ${sec("Responsabilidades", v.resp)}${sec("Requisitos", v.req)}${sec("Salário", v.salario)}${sec("Condições", v.cond)}
@@ -521,6 +525,7 @@
     if (st.area) tags.push(["area", "", AREA_PT[st.area] || st.area]);
     if (st.regiao) tags.push(["regiao", "", REGIAO_PT[st.regiao] || st.regiao]);
     if (st.tipo) tags.push(["tipo", "", TIPO_PT[st.tipo] || st.tipo]);
+    if (st.fonte) tags.push(["fonte", "", st.fonte]);
     $("ativos").innerHTML = tags.map(([k, v, txt]) =>
       `<button class="tag-ativa" data-k="${k}" data-v="${esc(v)}" aria-label="Remover filtro ${esc(txt)}">${esc(txt)} ${IC.x}</button>`).join("");
     const n = tags.filter(t => t[0] !== "busca").length + (st.modo !== "any" || st.onde !== "tudo" ? 1 : 0);
@@ -536,7 +541,7 @@
     document.querySelectorAll("#niveis .chip").forEach(c => c.classList.toggle("on", st.niveis.includes(c.dataset.v)));
     const termos = termosBusca().map(t => t.toLowerCase());
     document.querySelectorAll("#stacksPop .chip").forEach(c => c.classList.toggle("on", termos.includes(c.dataset.v.toLowerCase())));
-    $("area").value = st.area; $("regiao").value = st.regiao; $("tipo").value = st.tipo; $("ordem").value = st.ordem;
+    $("area").value = st.area; $("regiao").value = st.regiao; $("tipo").value = st.tipo; $("fonte").value = st.fonte; $("ordem").value = st.ordem;
   }
 
   function render() {
@@ -595,7 +600,7 @@
       else st[k] = "";
     });
   });
-  ["area", "regiao", "tipo", "ordem"].forEach(id => $(id).addEventListener("change", e => atualizar(() => st[id] = e.target.value)));
+  ["area", "regiao", "tipo", "fonte", "ordem"].forEach(id => $(id).addEventListener("change", e => atualizar(() => st[id] = e.target.value)));
   $("limpar").addEventListener("click", limparTudo);
   $("limpar2").addEventListener("click", limparTudo);
   $("mais").addEventListener("click", () => { mostrando += POR_PAGINA; render(); });

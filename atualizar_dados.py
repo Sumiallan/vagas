@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Mantem um cache local das vagas abertas de velrino/jobs e gera vagas_data.js,
+Mantem um cache local das vagas abertas de velrino/jobs, junta as vagas de
+tecnologia de outros murais do GitHub (fontes_extras.py) e gera vagas_data.js,
 usado pela interface vagas.html.
 
 - 1a execucao: baixa todas as vagas abertas (~22 requisicoes) e cria vagas_cache.json.
@@ -19,7 +20,8 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 
-from vagas import fetch_remote_issues, label, parse
+from fontes_extras import coletar
+from vagas import REPO, fetch_remote_issues, label, parse
 
 CACHE = "vagas_cache.json"
 CACHE_VERSAO = 1
@@ -105,7 +107,7 @@ def gerar_js(issues):
         labels = [l["name"] for l in i["labels"]]
         s = secoes(i["body"])
         vagas.append({
-            "n": v["numero"], "empresa": v["empresa"], "cargo": v["cargo"],
+            "n": v["numero"], "fonte": REPO, "empresa": v["empresa"], "cargo": v["cargo"],
             "local": v["local"], "area": v["area"], "nivel": v["nivel"],
             "work": label(labels, "work"), "regiao": v["regiao"], "tipo": v["tipo"],
             "techs": v["techs"], "url": v["url"],
@@ -114,7 +116,8 @@ def gerar_js(issues):
             "salario": s.get("salario", ""), "cond": s.get("condicoes", ""),
             "link": s.get("link_original", ""),
         })
-    vagas.sort(key=lambda v: -v["n"])
+    vagas += coletar(vagas)  # outros murais de vagas de tecnologia, sem repetidas
+    vagas.sort(key=lambda v: v["data"], reverse=True)
     payload = {"atualizado": datetime.now().strftime("%d/%m/%Y %H:%M"), "vagas": vagas}
     with open("vagas_data.js", "w", encoding="utf-8") as f:
         f.write("window.DADOS = ")

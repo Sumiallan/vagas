@@ -30,7 +30,9 @@ jobs:
       - name: Restaurar cache de vagas
         uses: actions/cache/restore@v4
         with:
-          path: vagas_cache.json
+          path: |
+            vagas_cache.json
+            fontes_web_cache.json
           key: vagas-${{ github.run_id }}
           restore-keys: vagas-
 
@@ -42,7 +44,9 @@ jobs:
       - name: Salvar cache de vagas
         uses: actions/cache/save@v4
         with:
-          path: vagas_cache.json
+          path: |
+            vagas_cache.json
+            fontes_web_cache.json
           key: vagas-${{ github.run_id }}
 
       - name: Montar site

@@ -63,13 +63,13 @@ NIVEL_TITULO = [(re.compile(p, re.I), n) for p, n in [
 TECH_RE = [(re.compile(p, re.I), n) for p, n in TECHS.items()]
 
 
-def fetch_remote_issues(labels="work:remote", state="open", since=None):
+def fetch_remote_issues(labels="work:remote", state="open", since=None, repo=REPO):
     """Baixa issues do repositorio. since (ISO 8601) traz so as alteradas depois dessa data."""
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "vagas-script"}
     token = os.getenv("GITHUB_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    url = (f"{API}?state={state}&per_page=100"
+    url = (f"https://api.github.com/repos/{repo}/issues?state={state}&per_page=100"
            + (f"&labels={labels}" if labels else "")
            + (f"&since={since}&sort=updated&direction=asc" if since else ""))
     issues = []
