@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 from datetime import datetime, timedelta, timezone
 
 from fontes_extras import coletar
@@ -120,8 +121,10 @@ def gerar_js(issues):
         })
     vagas += coletar(vagas)  # outros murais de vagas de tecnologia, sem repetidas
     vagas.sort(key=lambda v: v["data"], reverse=True)
-    # Textos longos (73% do tamanho) vao para vagas_detalhes.js, que a pagina baixa depois de
-    # mostrar a lista. Assim o arquivo principal fica pequeno e a lista aparece rapido.
+    # vagas_data.js: indice leve de TODAS as vagas (totais, filtros e contagens reais).
+    # Textos longos (73% do tamanho) ficam de fora: detalhes/<i>.js tem a descricao da vaga i
+    # (a pagina baixa so as da pagina exibida) e vagas_detalhes.js tem todas (so para a busca
+    # no texto da descricao).
     agora = datetime.now(BRASILIA)
     detalhes, leves = {}, []
     for v in vagas:
@@ -139,7 +142,12 @@ def gerar_js(issues):
             f.write(f"window.{var} = ")
             json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
             f.write(";\n")
-    print("vagas_data.js e vagas_detalhes.js gerados — abra vagas.html no navegador.")
+    shutil.rmtree("detalhes", ignore_errors=True)
+    os.makedirs("detalhes")
+    for i, v in enumerate(vagas):
+        with open(os.path.join("detalhes", f"{i}.js"), "w", encoding="utf-8") as f:
+            f.write(f"DET({i},{json.dumps(detalhes[v['url']], ensure_ascii=False, separators=(',', ':'))});\n")
+    print("vagas_data.js, vagas_detalhes.js e detalhes/ gerados — abra vagas.html no navegador.")
 
 
 def main():

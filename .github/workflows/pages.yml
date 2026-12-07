@@ -53,7 +53,7 @@ jobs:
         run: |
           mkdir _site
           cp vagas.html _site/index.html
-          cp vagas_data.js vagas_detalhes.js _site/
+          cp -r vagas_data.js vagas_detalhes.js detalhes _site/
 
       - uses: actions/upload-pages-artifact@v3
         with:

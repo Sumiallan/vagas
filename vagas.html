@@ -182,8 +182,18 @@
   .det h4 { margin: 12px 0 4px; font-size: 11.5px; text-transform: uppercase; color: var(--faint); letter-spacing: .06em; }
   .det h4:first-child { margin-top: 0; }
   .det p { margin: 0; white-space: pre-wrap; line-height: 1.6; }
+  .det .carregando { color: var(--faint); font-style: italic; }
 
-  .mais { display: flex; margin: 20px auto 8px; }
+  .paginacao { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 22px 0 6px; }
+  .paginacao[hidden] { display: none; }
+  .pag-info { color: var(--muted); font-size: 12.5px; }
+  .pag-botoes { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+  .pag { min-width: 36px; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+    font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; display: inline-grid; place-items: center; }
+  .pag:hover:not(:disabled):not(.on) { border-color: var(--accent); color: var(--accent-text); }
+  .pag.on { background: var(--accent); border-color: var(--accent); color: #fff; cursor: default; }
+  .pag:disabled:not(.on) { opacity: .4; cursor: default; }
+  .pag-ret { color: var(--faint); padding: 0 2px; user-select: none; }
   .vazio { text-align: center; color: var(--muted); padding: 64px 20px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); }
   .vazio svg { color: var(--faint); margin-bottom: 8px; }
   .vazio h3 { margin: 0 0 4px; color: var(--text); }
@@ -227,6 +237,9 @@
     .card-acoes .btn { flex: 1; justify-content: center; }
     .issue { margin-left: 0; width: 100%; text-align: center; }
     .topo-btn { right: 14px; bottom: 14px; }
+    .pag { min-width: 34px; height: 38px; padding: 0 8px; }
+    .pag-txt { display: none; }
+    .pag-longe { display: none; }  /* no celular: so primeira, ultima e vizinhas da atual */
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
@@ -318,7 +331,7 @@
     <div class="distribuicao" id="distribuicao"></div>
     <div class="ativos" id="ativos"></div>
     <div class="lista" id="lista"></div>
-    <button class="btn mais" id="mais" hidden></button>
+    <nav class="paginacao" id="paginacao" aria-label="Paginação" hidden></nav>
     <footer class="rodape">Dados atualizados automaticamente · Código aberto em <a href="https://github.com/Sumiallan/vagas" target="_blank" rel="noopener">github.com/Sumiallan/vagas</a></footer>
   </main>
 </div>
@@ -376,13 +389,13 @@
 
   // ---------- dados ----------
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-  const vagas = DADOS.vagas.map(v => {
+  const vagas = DADOS.vagas.map((v, idx) => {
     let h = 0; for (const c of v.empresa) h = (h * 31 + c.charCodeAt(0)) % 360;
     return {
       ...v,
       origem: !v.fonte || v.fonte.includes("/") ? "GitHub" : v.fonte,
       nivelIdx: NIVEIS.indexOf(v.nivel) < 0 ? NIVEIS.length : NIVEIS.indexOf(v.nivel),
-      resp: "", req: "", cond: "",  // chegam depois, em vagas_detalhes.js
+      idx, detOk: false, resp: "", req: "", cond: "",  // descrições chegam depois, por página (detalhes/<idx>.js)
       textoTudo: v.cargo + "\n" + v.empresa,
       hue: h,
       inicial: (v.empresa.replace(/[^\p{L}\p{N}]/gu, "")[0] || "?").toUpperCase(),
@@ -404,7 +417,7 @@
   // ---------- estado ----------
   const PADRAO = { busca: "", modo: "any", onde: "tudo", work: ["remote"], niveis: [], area: "", regiao: "", tipo: "", fonte: "", ordem: "nivel-asc" };
   let st = { ...PADRAO, ...JSON.parse(localStorage.getItem("vagas-filtros") || "{}") };
-  let mostrando = POR_PAGINA;
+  let pagina = 1, paginaAtual = [];
   const salvar = () => localStorage.setItem("vagas-filtros", JSON.stringify(st));
 
   // ---------- controles ----------
@@ -485,9 +498,8 @@
     const cor = `var(${NIVEL_COR[v.nivel] || "--n-none"})`;
     const techs = v.techs.slice(0, 10).map(t => `<span class="tech${termosL.includes(t.toLowerCase()) ? " hit" : ""}">${esc(t)}</span>`).join("");
     const tr = rxs.length ? trecho(v, rxs) : "";
-    const sec = (titulo, txt) => txt ? `<h4>${titulo}</h4><p>${destacar(txt, rxs)}</p>` : "";
     const candidatar = /^https?:\/\//.test(v.link) ? v.link : v.url;
-    return `<article class="card" style="--cor:${cor}">
+    return `<article class="card" data-i="${v.idx}" style="--cor:${cor}">
       <div class="card-head">
         <div class="avatar" style="--h:${v.hue}" aria-hidden="true">${esc(v.inicial)}</div>
         <div class="card-titulo">
@@ -509,10 +521,13 @@
         <a class="btn btn-primario" href="${esc(candidatar)}" target="_blank" rel="noopener">Candidatar ${IC.ext}</a>
         <a class="issue" href="${esc(v.url)}" target="_blank" rel="noopener">${v.origem === "GitHub" ? `#${v.n} no GitHub` : `Ver no ${esc(v.fonte)}`}</a>
       </div>
-      <div class="det">
-        ${sec("Responsabilidades", v.resp)}${sec("Requisitos", v.req)}${sec("Salário", v.salario)}${sec("Condições", v.cond)}
-      </div>
+      <div class="det">${detHtml(v, rxs)}</div>
     </article>`;
+  }
+  function detHtml(v, rxs) {
+    const sec = (titulo, txt) => txt ? `<h4>${titulo}</h4><p>${destacar(txt, rxs)}</p>` : "";
+    const corpo = sec("Responsabilidades", v.resp) + sec("Requisitos", v.req) + sec("Salário", v.salario) + sec("Condições", v.cond);
+    return v.detOk ? corpo || "<p>Sem descrição.</p>" : `<p class="carregando">Carregando descrição…</p>${sec("Salário", v.salario)}`;
   }
 
   function renderDistribuicao() {
@@ -561,19 +576,57 @@
     const { res, rxs } = filtrar();
     res.sort(ORDENS[st.ordem]);
     const termosL = termosBusca().map(t => t.toLowerCase());
-    $("total").innerHTML = `${fmt(res.length)}<span>vaga${res.length === 1 ? "" : "s"} encontrada${res.length === 1 ? "" : "s"}</span>`;
+    // busca no texto da descrição precisa de todas as descrições: baixa o arquivo completo uma vez
+    const buscandoDescricao = rxs.length && st.onde !== "titulo" && !tudoCarregado;
+    if (buscandoDescricao) carregarTudo();
+    pagina = Math.min(pagina, Math.max(1, Math.ceil(res.length / POR_PAGINA)));
+    $("total").innerHTML = `${fmt(res.length)}<span>vaga${res.length === 1 ? "" : "s"} encontrada${res.length === 1 ? "" : "s"}` +
+      `${buscandoDescricao ? " · buscando também nas descrições…" : ""}</span>`;
     $("verResultados").textContent = `Ver ${fmt(res.length)} vaga${res.length === 1 ? "" : "s"}`;
     renderDistribuicao();
     renderAtivos();
+    paginaAtual = res.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
     $("lista").innerHTML = res.length
-      ? res.slice(0, mostrando).map(v => card(v, rxs, termosL)).join("")
+      ? paginaAtual.map(v => card(v, rxs, termosL)).join("")
       : `<div class="vazio">${IC.lupa}<h3>Nenhuma vaga encontrada</h3><p>Tente outro termo ou remova alguns filtros.</p><button class="btn" data-limpar>Limpar filtros</button></div>`;
-    $("mais").hidden = res.length <= mostrando;
-    $("mais").textContent = `Mostrar mais ${fmt(Math.min(POR_PAGINA, res.length - mostrando))} de ${fmt(res.length - mostrando)} restantes`;
+    renderPaginacao(res.length);
+    carregarPagina(paginaAtual);
     T.renders.push({ ms: Math.round(performance.now() - t0), vagas: res.length });
   }
 
-  const atualizar = fn => { fn(); mostrando = POR_PAGINA; render(); };
+  // ---------- paginação ----------
+  // números mostrados: primeira, última, a atual e 2 vizinhas de cada lado (no celular, só 1 vizinha)
+  function renderPaginacao(total) {
+    const paginas = Math.ceil(total / POR_PAGINA);
+    $("paginacao").hidden = paginas <= 1;
+    if (paginas <= 1) return;
+    const nums = [];
+    for (let p = 1; p <= paginas; p++) {
+      const dist = Math.abs(p - pagina);
+      if (p === 1 || p === paginas || dist <= 2) nums.push(p);
+      else if (nums[nums.length - 1] !== "…") nums.push("…");
+    }
+    const ini = (pagina - 1) * POR_PAGINA + 1, fim = Math.min(total, pagina * POR_PAGINA);
+    const botao = (p, txt, rotulo, extra = "") =>
+      `<button class="pag${extra}" data-p="${p}" aria-label="${rotulo}"${p === pagina && !txt ? ' aria-current="page" disabled' : ""}${txt && (p < 1 || p > paginas) ? " disabled" : ""}>${txt || p}</button>`;
+    $("paginacao").innerHTML =
+      `<div class="pag-info">Mostrando ${fmt(ini)}–${fmt(fim)} de ${fmt(total)} vagas · página ${fmt(pagina)} de ${fmt(paginas)}</div>
+      <div class="pag-botoes">
+        ${botao(pagina - 1, `‹<span class="pag-txt"> Anterior</span>`, "Página anterior")}
+        ${nums.map(p => p === "…" ? '<span class="pag-ret" aria-hidden="true">…</span>'
+          : botao(p, "", `Página ${p}`, (p === pagina ? " on" : "") + (Math.abs(p - pagina) === 2 && p !== 1 && p !== paginas ? " pag-longe" : ""))).join("")}
+        ${botao(pagina + 1, `<span class="pag-txt">Próxima </span>›`, "Próxima página")}
+      </div>`;
+  }
+  $("paginacao").addEventListener("click", e => {
+    const b = e.target.closest("button[data-p]"); if (!b || b.disabled) return;
+    pagina = +b.dataset.p;
+    render();
+    const topo = $("total").getBoundingClientRect().top + scrollY - parseInt(getComputedStyle(document.documentElement).getPropertyValue("--top") || 80) - 8;
+    window.scrollTo({ top: Math.max(0, topo), behavior: "smooth" });
+  });
+
+  const atualizar = fn => { fn(); pagina = 1; render(); };
   const alternar = (lista, v) => lista.includes(v) ? lista.filter(x => x !== v) : [...lista, v];
   const limparTudo = () => atualizar(() => st = { ...PADRAO, ordem: st.ordem });
 
@@ -615,7 +668,6 @@
   ["area", "regiao", "tipo", "fonte", "ordem"].forEach(id => $(id).addEventListener("change", e => atualizar(() => st[id] = e.target.value)));
   $("limpar").addEventListener("click", limparTudo);
   $("limpar2").addEventListener("click", limparTudo);
-  $("mais").addEventListener("click", () => { mostrando += POR_PAGINA; render(); });
   $("lista").addEventListener("click", e => {
     if (e.target.closest("[data-limpar]")) return limparTudo();
     const b = e.target.closest(".toggle-det"); if (!b) return;
@@ -647,38 +699,69 @@
   addEventListener("scroll", () => $("voltarTopo").classList.toggle("visivel", scrollY > 900), { passive: true });
   $("voltarTopo").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
+  // ---------- descrições por página ----------
+  // vagas_data.js traz o índice leve de TODAS as vagas, então totais, filtros e contagens são sempre reais.
+  // As descrições (a parte pesada) vêm de detalhes/<idx>.js, só para as vagas da página exibida.
+  // A busca no texto da descrição precisa de todas: aí baixa vagas_detalhes.js uma única vez.
+  const sufixo = `?v=${DADOS.versao || ""}`;
+  const pedidas = new Set();
+  let tudoCarregado = false, baixandoTudo = false, paginaMedida = false;
+  const aplicar = (v, x) => {
+    [v.resp, v.req, v.cond] = x; v.detOk = true;
+    v.textoTudo = [v.cargo, v.empresa, v.resp, v.req, v.cond].join("\n");
+  };
+  window.DET = (i, x) => {
+    const v = vagas[i]; if (!v || v.detOk) return;
+    aplicar(v, x);
+    const det = document.querySelector(`#lista .card[data-i="${i}"] .det`);
+    if (det) det.innerHTML = detHtml(v, termosBusca().map(regexTermo));
+    if (!paginaMedida && paginaAtual.length && paginaAtual.every(p => p.detOk)) {
+      paginaMedida = true;
+      performance.mark("pagina-det-fim");
+      medir("5. descrições da página", "render-fim", "pagina-det-fim");
+      if (T.etapas["total até a lista aparecer"]) relatorio();
+    }
+  };
+  function carregarPagina(lista) {
+    if (tudoCarregado) return;
+    for (const v of lista) {
+      if (v.detOk || pedidas.has(v.idx)) continue;
+      pedidas.add(v.idx);
+      const s = document.createElement("script");
+      s.src = `detalhes/${v.idx}.js${sufixo}`;
+      s.onload = s.onerror = () => s.remove();
+      document.body.appendChild(s);
+    }
+  }
+  function carregarTudo() {
+    if (tudoCarregado || baixandoTudo) return;
+    baixandoTudo = true;
+    performance.mark("tudo-inicio");
+    const s = document.createElement("script");
+    s.src = `vagas_detalhes.js${sufixo}`;
+    s.onload = () => {
+      const d = (window.DETALHES || {}).d || {};
+      for (const v of vagas) if (!v.detOk && d[v.url]) aplicar(v, d[v.url]);
+      delete window.DETALHES;
+      tudoCarregado = true; s.remove();
+      performance.mark("tudo-fim");
+      medir("6. todas as descrições (busca)", "tudo-inicio", "tudo-fim");
+      if (T.etapas["total até a lista aparecer"]) relatorio();
+      // refaz a busca agora com as descrições, mantendo abertos os cards que estavam abertos
+      const abertos = new Set([...document.querySelectorAll("#lista .card.aberto")].map(c => c.dataset.i));
+      render();
+      document.querySelectorAll("#lista .card").forEach(c => {
+        if (abertos.has(c.dataset.i)) { c.classList.add("aberto"); c.querySelector(".toggle-det").setAttribute("aria-expanded", "true"); }
+      });
+    };
+    s.onerror = () => { baixandoTudo = false; s.remove(); };
+    document.body.appendChild(s);
+  }
+
   performance.mark("render-inicio");
   render();
   performance.mark("render-fim");
 
-  // ---------- descrições (vagas_detalhes.js, baixado depois que a lista aparece) ----------
-  function carregarDetalhes() {
-    performance.mark("detalhes-inicio");
-    const s = document.createElement("script");
-    s.src = `vagas_detalhes.js?v=${DADOS.versao || ""}`;
-    s.onload = () => {
-      const d = (window.DETALHES || {}).d || {};
-      for (const v of vagas) {
-        const x = d[v.url]; if (!x) continue;
-        [v.resp, v.req, v.cond] = x;
-        v.textoTudo = [v.cargo, v.empresa, v.resp, v.req, v.cond].join("\n");
-      }
-      delete window.DETALHES;
-      performance.mark("detalhes-fim");
-      medir("5. descrições (em segundo plano)", "detalhes-inicio", "detalhes-fim");
-      if (T.etapas["total até a lista aparecer"]) relatorio();
-      // redesenha para mostrar os detalhes e refazer a busca na descrição, mantendo abertos os cards abertos
-      const abertos = new Set([...document.querySelectorAll("#lista .card.aberto .cargo")].map(a => a.href));
-      render();
-      document.querySelectorAll("#lista .card").forEach(c => {
-        if (abertos.has(c.querySelector(".cargo").href)) {
-          c.classList.add("aberto"); c.querySelector(".toggle-det").setAttribute("aria-expanded", "true");
-        }
-      });
-    };
-    document.body.appendChild(s);
-  }
-  setTimeout(carregarDetalhes, 0);
   medir("2. preparar vagas e filtros", "preparar-inicio", "render-inicio");
   medir("3. primeiro render", "render-inicio", "render-fim");
 
