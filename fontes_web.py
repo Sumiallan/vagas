@@ -283,7 +283,8 @@ def baixar():
     try:
         with open(CACHE, encoding="utf-8") as f:
             c = json.load(f)
-        if time.time() - c["ts"] < HORAS_CACHE * 3600:
+        # cache novo e com as mesmas fontes (fonte nova na lista -> baixa tudo de novo)
+        if time.time() - c["ts"] < HORAS_CACHE * 3600 and c.get("fontes") == list(FONTES):
             print(f"Fontes web: usando cache ({len(c['vagas'])} vagas).")
             return c["vagas"]
     except (OSError, ValueError, KeyError):
@@ -298,6 +299,6 @@ def baixar():
         contagem[nome] = len(vs)
         vagas += vs
     with open(CACHE, "w", encoding="utf-8") as f:
-        json.dump({"ts": time.time(), "vagas": vagas}, f, ensure_ascii=False)
+        json.dump({"ts": time.time(), "fontes": list(FONTES), "vagas": vagas}, f, ensure_ascii=False)
     print("Fontes web:", ", ".join(f"{k} {n}" for k, n in contagem.items()))
     return vagas
