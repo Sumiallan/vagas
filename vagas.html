@@ -674,7 +674,7 @@
       const linhas = Object.entries({ ...T.etapas, ...T.arquivo, ...T.pagina })
         .map(([k, v]) => `<tr><td>${esc(k)}</td><td style="text-align:right;padding-left:12px">${esc(v)}</td></tr>`).join("");
       const div = document.createElement("div");
-      div.style.cssText = "position:fixed;bottom:12px;left:12px;z-index:9999;background:var(--card,#fff);color:inherit;" +
+      div.style.cssText = "position:fixed;bottom:12px;left:12px;z-index:9999;background:var(--surface,#fff);color:var(--text,#111);" +
         "border:1px solid var(--line,#ccc);border-radius:10px;padding:10px 12px;font:12px/1.5 ui-monospace,monospace;" +
         "box-shadow:0 6px 24px rgba(0,0,0,.18);max-width:92vw";
       div.innerHTML = `<b>Telemetria (${fmt(vagas.length)} vagas)</b><table>${linhas}</table>`;
