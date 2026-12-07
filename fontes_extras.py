@@ -38,7 +38,7 @@ DESDE = "2026-01-01"  # so vagas publicadas a partir desta data
 
 # Cargo precisa ser de tecnologia...
 RX_TECH = re.compile(
-    r"desenvolv|developer|\bdev\b|programador|engenheir[oa]\s*(\(a\)\s*)?(de\s+)?(software|dados|ia|machine|ml|"
+    r"desenvolv|desarroll|developer|\bdatos\b|\bdev\b|programador|engenheir[oa]\s*(\(a\)\s*)?(de\s+)?(software|dados|ia|machine|ml|"
     r"plataforma|devops|cloud|qa|testes|seguran|confiabilidade|front|back|full|mobile|sistemas|computa)|"
     r"engineer|engineering|software|front[\s-]?end|back[\s-]?end|full[\s-]?(stack|cycle)|devops|devsecops|\bsre\b|"
     r"cloud|infra|platform|plataforma|mobile|\bios\b|android|flutter|react|angular|vue|node|java|python|golang|"
@@ -58,7 +58,7 @@ RX_FORA = re.compile(
     re.I)
 
 NIVEL_LABEL = [
-    (r"est[aá]gi|\bintern(ship)?\b|trainee", "intern"), (r"j[uú]nior|\bjr\b", "junior"), (r"pleno|\bmid\b", "mid"),
+    (r"est[aá]gi|\bintern(ship)?\b|trainee", "intern"), (r"j[uú]nior|\bjr\b", "junior"), (r"pleno|\bmid\b|semi[\s-]?s[eê]nior|\bssr\b", "mid"),
     (r"s[eê]nior|\bsr\b", "senior"), (r"especialista|staff", "staff"), (r"principal", "principal"),
     (r"tech\s*lead|lead|l[ií]der|\bcto\b|head", "lead"), (r"gerente|manager|coordenador", "manager"),
 ]

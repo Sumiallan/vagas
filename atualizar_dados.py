@@ -23,6 +23,8 @@ from datetime import datetime, timedelta, timezone
 from fontes_extras import coletar
 from vagas import REPO, fetch_remote_issues, label, parse
 
+BRASILIA = timezone(timedelta(hours=-3))  # horario de Brasilia (o runner do GitHub roda em UTC)
+
 CACHE = "vagas_cache.json"
 CACHE_VERSAO = 1
 
@@ -118,7 +120,7 @@ def gerar_js(issues):
         })
     vagas += coletar(vagas)  # outros murais de vagas de tecnologia, sem repetidas
     vagas.sort(key=lambda v: v["data"], reverse=True)
-    payload = {"atualizado": datetime.now().strftime("%d/%m/%Y %H:%M"), "vagas": vagas}
+    payload = {"atualizado": datetime.now(BRASILIA).strftime("%d/%m/%Y %H:%M"), "vagas": vagas}
     with open("vagas_data.js", "w", encoding="utf-8") as f:
         f.write("window.DADOS = ")
         json.dump(payload, f, ensure_ascii=False)

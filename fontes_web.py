@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Vagas de tecnologia de quadros de vagas remotas na web (APIs/feeds publicos):
-Remotive, Remote OK, Himalayas, Jobicy, We Work Remotely, Gupy e ProgramaThor.
+Remotive, Remote OK, Himalayas, Jobicy, We Work Remotely, Gupy, ProgramaThor,
+Get on Board, Remotar, Coodesh e paginas de vagas de empresas (Greenhouse, Lever, Ashby).
 
 Mesmo padrao do velrino/jobs: so tecnologia, remotas, elegiveis para quem esta
 no Brasil (Brasil, America Latina ou mundo todo) e publicadas a partir de 2026.
@@ -274,8 +275,210 @@ def programathor():
     return out
 
 
+def _data_ts(ts):
+    return datetime.fromtimestamp(int(ts), timezone.utc).strftime("%Y-%m-%d")
+
+
+# Get on Board: API publica (robots.txt libera "search"). So vagas 100% remotas sem restricao de pais
+# ("fully_remote"); "remote_local" e remoto so dentro do pais da vaga (quase sempre Chile).
+GOB_CATEGORIAS = ("programming", "sysadmin-devops-qa", "data-science-analytics", "mobile-developer", "cybersecurity")
+GOB_NIVEL = {"1": "júnior", "2": "júnior", "3": "pleno", "4": "sênior", "5": "especialista"}
+GOB_TIPO = {"1": "full-time", "2": "part-time", "3": "freelance", "4": "internship"}
+
+
+def getonbrd():
+    out = []
+    for cat in GOB_CATEGORIAS:
+        for p in range(1, 50):
+            d = _get(f"https://www.getonbrd.com/api/v0/categories/{cat}/jobs?per_page=100&page={p}"
+                     "&expand=%5B%22company%22%5D")
+            for j in d["data"]:
+                a = j["attributes"]
+                if a.get("remote_modality") != "fully_remote":
+                    continue
+                desc = _texto("".join(a.get(k) or "" for k in ("functions", "description", "desirable")))
+                sal = f"US$ {a['min_salary']} – {a['max_salary']} / mês" if a.get("min_salary") else ""
+                empresa = ((a.get("company") or {}).get("data") or {}).get("attributes", {}).get("name")
+                out.append(_vaga("Get on Board", a["title"], empresa, j["links"]["public_url"],
+                                 _data_ts(a["published_at"]), a.get("remote_zone") or "América Latina (remoto)", desc,
+                                 GOB_TIPO.get(str(a["modality"]["data"]["id"]), ""),
+                                 GOB_NIVEL.get(str((a.get("seniority") or {}).get("data", {}).get("id")), ""),
+                                 regiao="latam"))
+            if p >= d["meta"]["total_pages"]:
+                break
+            time.sleep(1)
+    return out
+
+
+# Paginas de vagas de empresas brasileiras de tecnologia nos sistemas de recrutamento Greenhouse,
+# Lever e Ashby (APIs publicas de "job board"). Entram vagas no Brasil (remotas, hibridas ou
+# presenciais, como na Gupy) e vagas remotas abertas para America Latina ou mundo todo.
+EMPRESAS_ATS = [
+    ("greenhouse", "quintoandar", "QuintoAndar"), ("greenhouse", "stone", "Stone"),
+    ("greenhouse", "wildlifestudios", "Wildlife Studios"), ("greenhouse", "ebanx", "EBANX"),
+    ("greenhouse", "vtex", "VTEX"), ("greenhouse", "c6bank", "C6 Bank"), ("greenhouse", "inter", "Inter"),
+    ("greenhouse", "rdstation", "RD Station"), ("greenhouse", "gympass", "Wellhub (Gympass)"),
+    ("greenhouse", "jusbrasil", "Jusbrasil"), ("greenhouse", "xpinc", "XP Inc."),
+    ("greenhouse", "btgpactual", "BTG Pactual"), ("greenhouse", "clara", "Clara"),
+    ("lever", "neon", "Neon"), ("lever", "flashapp", "Flash"), ("lever", "swile", "Swile"),
+    ("lever", "ciandt", "CI&T"), ("ashby", "nubank", "Nubank"),
+]
+RX_BR = re.compile(r"brazil|brasil|\bbr\b|s[aã]o paulo|rio de janeiro|belo horizonte|curitiba|florian[oó]polis|"
+                   r"porto alegre|recife|campinas|salvador|bras[ií]lia|fortaleza|goi[aâ]nia|nova lima|joinville|"
+                   r"\bremot[oa]\b|[,/-]\s*(sp|rj|mg|pr|sc|rs|pe|ba|df|ce|go|es)\b", re.I)
+RX_LATAM = re.compile(r"latam|latin america|am[eé]rica latina|south america|americas", re.I)
+RX_MUNDO = re.compile(r"anywhere|worldwide|global|mundo", re.I)
+WORK_ATS = {"remote": "remote", "hybrid": "hybrid", "onsite": "on-site", "on-site": "on-site"}
+
+
+def _ats_vaga(fonte, empresa, titulo, url, data, local, desc, tipo="", work_api="", pais=""):
+    # tira o nome da empresa do comeco do cargo ("Grupo QuintoAndar | Analista ...")
+    titulo = re.sub(rf"^\s*(grupo\s+)?{re.escape(empresa)}\s*[|:-]\s*", "", titulo, flags=re.I)
+    texto = f"{local} {titulo}"
+    work = WORK_ATS.get((work_api or "").lower().replace("_", "")) or _primeiro(
+        [(r"remot|remote|home\s*office|anywhere", "remote"), (r"h[ií]brid|hybrid", "hybrid"),
+         (r"presencial|on[\s-]?site", "on-site")], texto)
+    if RX_BR.search(local) or pais.lower() in ("br", "brazil", "brasil"):
+        regiao = "brazil"
+    elif work == "remote" and RX_LATAM.search(local):
+        regiao = "latam"
+    elif work == "remote" and RX_MUNDO.search(local):
+        regiao = "worldwide"
+    else:
+        return None  # vaga presencial/hibrida fora do Brasil ou remota so para outro pais
+    return _vaga(fonte, titulo, empresa, url, data, local, desc, tipo, work=work, regiao=regiao)
+
+
+def greenhouse(slug, empresa):
+    out = []
+    for j in _get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true")["jobs"]:
+        data = (j.get("first_published") or j.get("updated_at") or "")[:10]
+        out.append(_ats_vaga("Greenhouse", empresa, j["title"], j["absolute_url"], data,
+                             (j.get("location") or {}).get("name", ""), _texto(html.unescape(j.get("content") or ""))))
+    return out
+
+
+def lever(slug, empresa):
+    out = []
+    for j in _get(f"https://api.lever.co/v0/postings/{slug}?mode=json"):
+        cat = j.get("categories") or {}
+        out.append(_ats_vaga("Lever", empresa, j["text"], j["hostedUrl"], _data_ts(j["createdAt"] / 1000),
+                             cat.get("location") or "", _texto(j.get("description") or "") or
+                             (j.get("descriptionPlain") or "")[:2500], cat.get("commitment") or "",
+                             j.get("workplaceType") or "", j.get("country") or ""))
+    return out
+
+
+def ashby(slug, empresa):
+    out = []
+    for j in _get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}")["jobs"]:
+        if not j.get("isListed", True):
+            continue
+        pais = ((j.get("address") or {}).get("postalAddress") or {}).get("addressCountry") or ""
+        tipo = {"FullTime": "full-time", "PartTime": "part-time", "Intern": "internship",
+                "Contract": "contract"}.get(j.get("employmentType"), "")
+        out.append(_ats_vaga("Ashby", empresa, j["title"], j["jobUrl"], j["publishedAt"][:10], j.get("location") or "",
+                             _texto(j.get("descriptionHtml") or ""), tipo, j.get("workplaceType") or "", pais))
+    return out
+
+
+def empresas_ats():
+    out = []
+    for ats, slug, empresa in EMPRESAS_ATS:
+        try:
+            out += {"greenhouse": greenhouse, "lever": lever, "ashby": ashby}[ats](slug, empresa)
+        except Exception as e:  # uma empresa fora do ar nao derruba as outras
+            print(f"  {ats}/{slug}: falhou ({e})", file=sys.stderr)
+        time.sleep(1)
+    return out
+
+
+# Remotar: so vagas 100% remotas, para quem esta no Brasil. API publica usada pelo proprio site.
+RX_REMOTAR_CAT = re.compile(r"program|data|devops|qa|seguran|infra|suporte t|mobile|tecnologia|dados", re.I)
+
+
+def remotar():
+    out, vistos = [], set()
+    for p in range(1, 200):
+        d = _get(f"https://api.remotar.com.br/jobs?page={p}")
+        antigas = 0
+        for j in d["data"]:
+            data = (j.get("createdAt") or "")[:10]
+            if data < DESDE:
+                antigas += 1
+                continue
+            if j["id"] in vistos or j.get("expired") or j.get("active") is False:
+                continue
+            cats = " ".join((c.get("category") or {}).get("name", "") for c in j.get("jobCategories") or [])
+            if not RX_REMOTAR_CAT.search(cats):
+                continue
+            vistos.add(j["id"])
+            tags = [(t.get("tag") or {}).get("name", "") for t in j.get("jobTags") or []]
+            internacional = any("internacional" in t.lower() for t in tags)
+            s = j.get("jobSalary") or {}
+            sal = ""
+            if s.get("from"):
+                faixa = f"{s['from'] / 100:,.0f}" + (f" – {s['to'] / 100:,.0f}" if s.get("to") not in (None, s["from"]) else "")
+                sal = f"{s.get('currency') or 'BRL'} {faixa.replace(',', '.')} / {'mês' if s.get('type') == 'monthly' else s.get('type') or ''}"
+            empresa = j.get("companyDisplayName") or (j.get("company") or {}).get("name")
+            out.append(_vaga("Remotar", j["title"], empresa, f"https://remotar.com.br/job/{j['id']}", data,
+                             "Remoto (vaga internacional)" if internacional else "Brasil (remoto)",
+                             _texto(j.get("description") or ""), tags=tags, salario=sal,
+                             regiao="latam" if internacional else "brazil"))
+        if antigas == len(d["data"]) or p >= d["meta"]["last_page"]:
+            break
+        time.sleep(1)
+    return out
+
+
+# Coodesh: sem API; le o sitemap de vagas (liberado no robots.txt) e o JSON-LD (JobPosting) de cada vaga.
+def coodesh():
+    out = []
+    mapa = _get("https://coodesh.com/sitemaps/jobs.xml", as_json=False).decode("utf-8")
+    for url in re.findall(r"<loc>(https://coodesh\.com/jobs/[^<]+)</loc>", mapa):
+        try:
+            h = _get(url, as_json=False).decode("utf-8")
+        except (OSError, urllib.error.URLError):
+            continue
+        jp = None
+        for m in re.finditer(r'application/ld\+json"[^>]*>(.*?)</script>', h, re.S):
+            try:
+                obj = json.loads(m.group(1))
+            except ValueError:
+                continue
+            for g in obj.get("@graph", [obj]):
+                if g.get("@type") == "JobPosting":
+                    jp = g
+        time.sleep(2)
+        if not jp or (jp.get("validThrough") or "9999")[:10] < datetime.now(timezone.utc).strftime("%Y-%m-%d"):
+            continue
+        end = (jp.get("jobLocation") or {}).get("address") or {}
+        if end.get("addressCountry") not in (None, "", "BR") and jp.get("jobLocationType") != "TELECOMMUTE":
+            continue  # presencial fora do Brasil
+        local = ", ".join(x for x in (end.get("addressLocality"), end.get("addressRegion")) if x) or "Brasil"
+        desc = jp.get("description") or ""
+        work = ("remote" if jp.get("jobLocationType") == "TELECOMMUTE" or re.search(r"\bremot", jp["title"], re.I)
+                else "hybrid" if re.search(r"h[ií]brid", jp["title"] + desc, re.I) else "on-site")
+        v = ((jp.get("baseSalary") or {}).get("value") or {})
+        sal = ""
+        if v.get("minValue"):
+            faixa = f"{v['minValue']:,.0f}" + (f" – {v['maxValue']:,.0f}" if v.get("maxValue") else "")
+            sal = f"{jp['baseSalary'].get('currency', 'BRL')} {faixa.replace(',', '.')}"
+            sal += " / mês" if v.get("unitText") == "MONTH" else ""
+        out.append(_vaga("Coodesh", html.unescape(jp["title"]), (jp.get("hiringOrganization") or {}).get("name"), url,
+                         (jp.get("datePosted") or "")[:10], local if work != "remote" else "Brasil (remoto)",
+                         _texto(desc), (jp.get("employmentType") or "").replace("_", "-"), salario=sal,
+                         work=work, regiao="brazil"))
+    return out
+
+
 FONTES = {"Remotive": remotive, "Remote OK": remoteok, "Himalayas": himalayas,
-          "Jobicy": jobicy, "We Work Remotely": weworkremotely, "Gupy": gupy, "ProgramaThor": programathor}
+          "Jobicy": jobicy, "We Work Remotely": weworkremotely, "Gupy": gupy, "ProgramaThor": programathor,
+          "Get on Board": getonbrd, "Empresas (Greenhouse/Lever/Ashby)": empresas_ats, "Remotar": remotar,
+          "Coodesh": coodesh}
+
+# nome da fonte em FONTES -> valores de "fonte" que ela grava nas vagas
+ROTULOS = {"Empresas (Greenhouse/Lever/Ashby)": {"Greenhouse", "Lever", "Ashby"}}
 
 
 def baixar():
@@ -295,7 +498,8 @@ def baixar():
             vs = [v for v in fn() if v]
         except Exception as e:  # uma fonte fora do ar nao derruba as outras
             print(f"  {nome}: falhou ({e}); usando o que havia no cache", file=sys.stderr)
-            vs = [v for v in (c or {}).get("vagas", []) if v["fonte"] == nome]
+            rotulos = ROTULOS.get(nome, {nome})
+            vs = [v for v in (c or {}).get("vagas", []) if v["fonte"] in rotulos]
         contagem[nome] = len(vs)
         vagas += vs
     with open(CACHE, "w", encoding="utf-8") as f:

@@ -10,11 +10,15 @@ sem repetir a mesma vaga:
   soujava, rustdevbr, phpdevbr, react-brasil, CocoaHeadsBrasil, datascience-br, backend-pt, Sylision,
   HUNT IT e outros murais de comunidade.
 - **Quadros de vagas remotas na web** (`fontes_web.py`): Remotive, Remote OK, Himalayas, Jobicy e
-  We Work Remotely — só vagas remotas abertas a quem está no Brasil, na América Latina ou no mundo todo.
+  We Work Remotely, além do Get on Board (tecnologia na América Latina, só vagas 100% remotas sem
+  restrição de país) — só vagas remotas abertas a quem está no Brasil, na América Latina ou no mundo todo.
   Cada vaga leva para a página original e cita a fonte. Essas APIs são consultadas no máximo a cada 6 horas.
 - **Sites brasileiros** (`fontes_web.py`): Gupy (API pública do portal.gupy.io, buscando por cargos de
-  tecnologia) e ProgramaThor (listagem + dados estruturados de cada vaga). Entram vagas remotas,
-  híbridas e presenciais no Brasil, como no velrino/jobs.
+  tecnologia), ProgramaThor e Coodesh (dados estruturados de cada vaga) e Remotar (só vagas remotas).
+  Entram vagas remotas, híbridas e presenciais no Brasil, como no velrino/jobs.
+- **Páginas de vagas de empresas** (`fontes_web.py`, lista `EMPRESAS_ATS`): Nubank, QuintoAndar, Stone,
+  C6 Bank, Inter, XP, BTG Pactual, VTEX, EBANX, CI&T, Wellhub e outras, pelas APIs públicas de vagas
+  do Greenhouse, Lever e Ashby. Entram as vagas no Brasil e as remotas abertas à América Latina.
 
 **Site:** https://sumiallan.github.io/vagas/
 
