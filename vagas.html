@@ -327,6 +327,7 @@
       <div class="controles">
       <label class="ordem por-pagina"><span>Exibir</span>
         <select id="porPagina" aria-label="Vagas por página">
+          <option value="10">10 por página</option>
           <option value="20">20 por página</option>
           <option value="40">40 por página</option>
           <option value="60">60 por página</option>
@@ -378,7 +379,7 @@
     uae: "Emirados Árabes", vietnam: "Vietnã", unspecified: "Não informado" };
   const TIPO_PT = { "full-time": "Tempo integral", "part-time": "Meio período", contract: "Contrato / PJ", permanent: "Efetivo",
     internship: "Estágio", clt: "CLT", apprenticeship: "Aprendiz", unspecified: "Não informado" };
-  const POR_PAGINA = [20, 40, 60, 100];  // opções do seletor "por página"
+  const POR_PAGINA = [10, 20, 40, 60, 100];  // opções do seletor "por página"
 
   const IC = {
     remote: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
