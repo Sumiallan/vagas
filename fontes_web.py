@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Vagas de tecnologia de quadros de vagas remotas na web (APIs/feeds publicos):
-Remotive, Remote OK, Himalayas, Jobicy e We Work Remotely.
+Remotive, Remote OK, Himalayas, Jobicy, We Work Remotely, Gupy e ProgramaThor.
 
 Mesmo padrao do velrino/jobs: so tecnologia, remotas, elegiveis para quem esta
 no Brasil (Brasil, America Latina ou mundo todo) e publicadas a partir de 2026.
@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -37,11 +38,23 @@ REGIOES = [
 ]
 
 
-def _get(url, as_json=True):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=40) as r:
-        dados = r.read()
-    return json.loads(dados) if as_json else dados
+def _get(url, as_json=True, tentativas=4):
+    """GET com novas tentativas em 429/5xx, respeitando o Retry-After do site."""
+    for n in range(tentativas):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=40) as r:
+                dados = r.read()
+            return json.loads(dados) if as_json else dados
+        except urllib.error.HTTPError as e:
+            if e.code != 429 and e.code < 500 or n == tentativas - 1:
+                raise
+            espera = e.headers.get("Retry-After", "")
+            time.sleep(min(int(espera), 120) if espera.isdigit() else 10 * 3 ** n)
+        except (OSError, urllib.error.URLError):
+            if n == tentativas - 1:
+                raise
+            time.sleep(5)
 
 
 def _texto(h, limite=2500):
@@ -61,10 +74,12 @@ def _regiao(local):
     return None
 
 
-def _vaga(fonte, titulo, empresa, url, data, local, desc, tipo="", nivel_txt="", tags=(), salario=""):
+def _vaga(fonte, titulo, empresa, url, data, local, desc, tipo="", nivel_txt="", tags=(), salario="",
+          work="remote", regiao=None):
+    """regiao=None: deduz pelo local e descarta vagas fora do Brasil/LATAM/mundo (sites gringos)."""
     if data < DESDE or RX_FORA.search(titulo) or not RX_TECH.search(titulo):
         return None
-    regiao = _regiao(local)
+    regiao = regiao or _regiao(local)
     if not regiao:
         return None
     tags_txt = " ".join(tags)
@@ -76,13 +91,16 @@ def _vaga(fonte, titulo, empresa, url, data, local, desc, tipo="", nivel_txt="",
     techs = techs_t + [n for rx, n in TECH_RE if rx.search(corpo) and n not in techs_t]
     tipo_l = (tipo or "").lower().replace("_", "-").replace(" ", "-")
     tipo = {"full-time": "full-time", "part-time": "part-time", "contract": "contract", "contractor": "contract",
-            "freelance": "contract", "internship": "internship", "intern": "internship"}.get(tipo_l, "unspecified")
+            "freelance": "contract", "internship": "internship", "intern": "internship", "clt": "clt",
+            "pj": "contract", "estágio": "internship", "apprenticeship": "apprenticeship"}.get(tipo_l, "unspecified")
+    rotulo_work = {"remote": "remota", "hybrid": "híbrida", "on-site": "presencial"}.get(work, "")
     return {
         "n": 0, "fonte": fonte, "empresa": (empresa or "Não informada").strip(), "cargo": titulo.strip(),
         "local": (local or "Mundo todo").strip()[:60], "area": _primeiro(AREA_TITULO, titulo, "engineering"),
-        "nivel": nivel, "work": "remote", "regiao": regiao, "tipo": tipo, "techs": techs,
+        "nivel": nivel, "work": work, "regiao": regiao, "tipo": tipo, "techs": techs,
         "url": url, "data": data, "resp": desc, "req": "", "salario": salario,
-        "cond": f"Vaga remota publicada em {fonte}. Local elegível: {local or 'mundo todo'}.", "link": url,
+        "cond": f"Vaga {rotulo_work} publicada em {fonte}. Local: {local or 'mundo todo'}.".replace("Vaga  ", "Vaga "),
+        "link": url,
     }
 
 
@@ -163,8 +181,101 @@ def weworkremotely():
     return out
 
 
+# Gupy: API publica usada pelo portal.gupy.io (busca por termo, 100 por pagina)
+GUPY_TERMOS = [
+    "desenvolvedor", "developer", "programador", "engenheiro de software", "software engineer",
+    "engenheiro de dados", "data engineer", "analista de dados", "cientista de dados", "data scientist",
+    "devops", "sre", "cloud", "front-end", "back-end", "full stack", "mobile", "android", "ios",
+    "qa", "analista de testes", "tech lead", "arquiteto de software", "arquiteto de solu",
+    "segurança da informação", "cyber", "machine learning", "inteligência artificial",
+    "analista de sistemas", "suporte de ti", "infraestrutura de ti", "dba", "power bi", "sap", "salesforce",
+]
+GUPY_TIPO = {"vacancy_type_effective": "clt", "vacancy_legal_entity": "pj", "vacancy_type_internship": "estágio",
+             "vacancy_type_apprentice": "apprenticeship"}
+RX_SLOGAN = re.compile(r"#|venha|vem |fa[cç]a parte|trabalhe|carreira|vagas|oportunidade|junte|time |somos|"
+                       r"[\U0001F000-\U0001FAFF☀-➿]", re.I)
+
+
+def _gupy_empresa(j):
+    nome = (j.get("careerPageName") or "").strip()
+    if nome.lower().startswith("confi"):
+        return "Confidencial"
+    if nome and len(nome) <= 40 and not RX_SLOGAN.search(nome):
+        return nome
+    sub = re.match(r"https?://([^.]+)\.gupy\.io", j.get("jobUrl") or "")
+    return sub.group(1).replace("-", " ").title() if sub else "Não informada"
+
+
+def gupy():
+    out, vistos = [], set()
+    hoje = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for termo in GUPY_TERMOS:
+        for offset in range(0, 1000, 100):
+            q = urllib.parse.urlencode({"jobName": termo, "limit": 100, "offset": offset})
+            d = _get(f"https://portal.gupy.io/api/job-search/jobs?{q}")["data"]
+            for j in d:
+                if j["id"] in vistos or j.get("type") == "vacancy_type_talent_pool":
+                    continue
+                vistos.add(j["id"])
+                if (j.get("applicationDeadline") or "9999")[:10] < hoje:
+                    continue
+                work = {"remote": "remote", "hybrid": "hybrid", "on-site": "on-site"}.get(j.get("workplaceType"),
+                                                                                        "unspecified")
+                local = ", ".join(x for x in (j.get("city"), j.get("state")) if x) or "Brasil"
+                if work == "remote":
+                    local = "Brasil (remoto)" if local == "Brasil" else local
+                url = re.sub(r"\?.*$", "", j["jobUrl"])
+                out.append(_vaga("Gupy", j["name"], _gupy_empresa(j), url, j["publishedDate"][:10], local,
+                                 _texto(j.get("description", "")), GUPY_TIPO.get(j.get("type"), ""),
+                                 work=work, regiao="brazil"))
+            if len(d) < 100:
+                break
+            time.sleep(1)
+    return out
+
+
+def programathor():
+    """ProgramaThor nao tem API: le a listagem e o JSON-LD (JobPosting) de cada vaga."""
+    base, out = "https://programathor.com.br", []
+    for pagina in range(1, 30):
+        h = _get(f"{base}/jobs" + (f"/page/{pagina}" if pagina > 1 else ""), as_json=False).decode("utf-8")
+        cards = re.findall(r'<a href="(/jobs/\d+[^"]*)">(.*?)</a>\s*</div>', h, re.S)
+        if not cards:
+            break
+        for href, bloco in cards:
+            if "Vencida" in bloco or "Expirada" in bloco:
+                continue
+            spans = dict(re.findall(r"<i class='[^']*fa-([\w-]+)'></i>([^<]*)</span>", bloco))
+            tags = [html.unescape(t) for t in re.findall(r"class='tag-list[^']*'>([^<]+)<", bloco)]
+            try:
+                dh = _get(base + href, as_json=False).decode("utf-8")
+            except (OSError, urllib.error.URLError):
+                continue  # pula so essa vaga
+            jp = None
+            for m in re.finditer(r'application/ld\+json">(.*?)</script>', dh, re.S):
+                try:
+                    obj = json.loads(m.group(1))
+                except ValueError:
+                    continue
+                if obj.get("@type") == "JobPosting":
+                    jp = obj
+            if not jp:
+                continue
+            local = html.unescape(spans.get("map-marker-alt", "")).strip() or "Brasil"
+            work = ("remote" if jp.get("jobLocationType") == "TELECOMMUTE" or re.search(r"remot", local, re.I)
+                    else "hybrid" if re.search(r"h[ií]brid", bloco, re.I) else "on-site")
+            sal = re.search(r"Sal[aá]rio:\s*([^<]+)<", dh)
+            sal = html.unescape(sal.group(1)).strip() if sal else ""
+            out.append(_vaga("ProgramaThor", html.unescape(jp["title"]), jp.get("hiringOrganization", {}).get("name"),
+                             base + href, jp.get("datePosted", "")[:10], local, _texto(jp.get("description", "")),
+                             html.unescape(spans.get("file-alt", "")).strip(), html.unescape(spans.get("chart-bar", "")),
+                             tags, "" if "especificado" in sal.lower() else sal, work=work, regiao="brazil"))
+            time.sleep(2)  # site pequeno: devagar para nao levar 429
+    return out
+
+
 FONTES = {"Remotive": remotive, "Remote OK": remoteok, "Himalayas": himalayas,
-          "Jobicy": jobicy, "We Work Remotely": weworkremotely}
+          "Jobicy": jobicy, "We Work Remotely": weworkremotely, "Gupy": gupy, "ProgramaThor": programathor}
 
 
 def baixar():

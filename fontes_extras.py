@@ -52,7 +52,8 @@ RX_TECH = re.compile(
 RX_FORA = re.compile(
     r"vendedor|vendas|\bsales\b|comercial|inside sales|account (executive|manager)|\bsdr\b|\bbdr\b|marketing|"
     r"recrutador|recruiter|\brh\b|recursos humanos|financeiro|contador|cont[aá]bil|jur[ií]dico|advogad|"
-    r"atendente|recepcionista|telemarketing|ai trainers?\b|annotat|transcri|customer success|sourcer|talent|neg[oó]cios|business|executiv|"
+    r"atendente|recepcionista|telemarketing|ai trainers?\b|desenvolv\w*(\(a\))? de (mercado|neg)|professor|docente|instrutor|"
+    r"programador(\(a\))? de (manuten|produ)|annotat|transcri|customer success|sourcer|talent|neg[oó]cios|business|executiv|"
     r"\bpmo\b|escrit[oó]rio de projetos|delivery lead|program manager",
     re.I)
 

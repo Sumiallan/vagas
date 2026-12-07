@@ -12,6 +12,9 @@ sem repetir a mesma vaga:
 - **Quadros de vagas remotas na web** (`fontes_web.py`): Remotive, Remote OK, Himalayas, Jobicy e
   We Work Remotely — só vagas remotas abertas a quem está no Brasil, na América Latina ou no mundo todo.
   Cada vaga leva para a página original e cita a fonte. Essas APIs são consultadas no máximo a cada 6 horas.
+- **Sites brasileiros** (`fontes_web.py`): Gupy (API pública do portal.gupy.io, buscando por cargos de
+  tecnologia) e ProgramaThor (listagem + dados estruturados de cada vaga). Entram vagas remotas,
+  híbridas e presenciais no Brasil, como no velrino/jobs.
 
 **Site:** https://sumiallan.github.io/vagas/
 
