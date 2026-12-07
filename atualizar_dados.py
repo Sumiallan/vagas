@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Mantem um cache local das vagas abertas de velrino/jobs, junta as vagas de
-tecnologia de outros murais do GitHub (fontes_extras.py) e gera vagas_data.js,
+tecnologia de outros murais do GitHub (fontes_extras.py) e gera vagas_data.js (+ vagas_detalhes.js),
 usado pela interface vagas.html.
 
 - 1a execucao: baixa todas as vagas abertas (~22 requisicoes) e cria vagas_cache.json.
@@ -120,12 +120,26 @@ def gerar_js(issues):
         })
     vagas += coletar(vagas)  # outros murais de vagas de tecnologia, sem repetidas
     vagas.sort(key=lambda v: v["data"], reverse=True)
-    payload = {"atualizado": datetime.now(BRASILIA).strftime("%d/%m/%Y %H:%M"), "vagas": vagas}
-    with open("vagas_data.js", "w", encoding="utf-8") as f:
-        f.write("window.DADOS = ")
-        json.dump(payload, f, ensure_ascii=False)
-        f.write(";\n")
-    print("vagas_data.js gerado — abra vagas.html no navegador.")
+    # Textos longos (73% do tamanho) vao para vagas_detalhes.js, que a pagina baixa depois de
+    # mostrar a lista. Assim o arquivo principal fica pequeno e a lista aparece rapido.
+    agora = datetime.now(BRASILIA)
+    detalhes, leves = {}, []
+    for v in vagas:
+        detalhes[v["url"]] = [v.get("resp", ""), v.get("req", ""), v.get("cond", "")]
+        leve = {k: x for k, x in v.items() if k not in ("resp", "req", "cond")}
+        if leve.get("link") == leve["url"]:
+            leve["link"] = ""  # a pagina usa a url quando o link esta vazio
+        leves.append(leve)
+    versao = agora.strftime("%Y%m%d%H%M%S")
+    for nome, var, payload in (
+        ("vagas_data.js", "DADOS", {"atualizado": agora.strftime("%d/%m/%Y %H:%M"), "versao": versao, "vagas": leves}),
+        ("vagas_detalhes.js", "DETALHES", {"versao": versao, "d": detalhes}),
+    ):
+        with open(nome, "w", encoding="utf-8") as f:
+            f.write(f"window.{var} = ")
+            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+            f.write(";\n")
+    print("vagas_data.js e vagas_detalhes.js gerados — abra vagas.html no navegador.")
 
 
 def main():

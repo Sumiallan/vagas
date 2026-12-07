@@ -1,6 +1,7 @@
 # Gerados localmente / pelo GitHub Actions
 vagas_cache.json
 vagas_data.js
+vagas_detalhes.js
 vagas_remotas.csv
 vagas_remotas.md
 __pycache__/

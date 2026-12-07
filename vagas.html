@@ -382,7 +382,8 @@
       ...v,
       origem: !v.fonte || v.fonte.includes("/") ? "GitHub" : v.fonte,
       nivelIdx: NIVEIS.indexOf(v.nivel) < 0 ? NIVEIS.length : NIVEIS.indexOf(v.nivel),
-      textoTudo: [v.cargo, v.empresa, v.resp, v.req, v.cond].join("\n"),
+      resp: "", req: "", cond: "",  // chegam depois, em vagas_detalhes.js
+      textoTudo: v.cargo + "\n" + v.empresa,
       hue: h,
       inicial: (v.empresa.replace(/[^\p{L}\p{N}]/gu, "")[0] || "?").toUpperCase(),
     };
@@ -649,37 +650,75 @@
   performance.mark("render-inicio");
   render();
   performance.mark("render-fim");
+
+  // ---------- descrições (vagas_detalhes.js, baixado depois que a lista aparece) ----------
+  function carregarDetalhes() {
+    performance.mark("detalhes-inicio");
+    const s = document.createElement("script");
+    s.src = `vagas_detalhes.js?v=${DADOS.versao || ""}`;
+    s.onload = () => {
+      const d = (window.DETALHES || {}).d || {};
+      for (const v of vagas) {
+        const x = d[v.url]; if (!x) continue;
+        [v.resp, v.req, v.cond] = x;
+        v.textoTudo = [v.cargo, v.empresa, v.resp, v.req, v.cond].join("\n");
+      }
+      delete window.DETALHES;
+      performance.mark("detalhes-fim");
+      medir("5. descrições (em segundo plano)", "detalhes-inicio", "detalhes-fim");
+      if (T.etapas["total até a lista aparecer"]) relatorio();
+      // redesenha para mostrar os detalhes e refazer a busca na descrição, mantendo abertos os cards abertos
+      const abertos = new Set([...document.querySelectorAll("#lista .card.aberto .cargo")].map(a => a.href));
+      render();
+      document.querySelectorAll("#lista .card").forEach(c => {
+        if (abertos.has(c.querySelector(".cargo").href)) {
+          c.classList.add("aberto"); c.querySelector(".toggle-det").setAttribute("aria-expanded", "true");
+        }
+      });
+    };
+    document.body.appendChild(s);
+  }
+  setTimeout(carregarDetalhes, 0);
   medir("2. preparar vagas e filtros", "preparar-inicio", "render-inicio");
   medir("3. primeiro render", "render-inicio", "render-fim");
+
+  // ---------- resumo da telemetria (console; painel com ?perf) ----------
+  const arquivo = nome => {
+    const r = performance.getEntriesByType("resource").find(x => x.name.includes(nome));
+    return r && {
+      [`${nome}: download (ms)`]: Math.round(r.responseEnd - r.requestStart),
+      [`${nome}: transferido (KB)`]: Math.round(r.transferSize / 1024),
+      [`${nome}: descompactado (KB)`]: Math.round(r.decodedBodySize / 1024),
+    };
+  };
+  let painelPerf = null;
+  function relatorio() {
+    T.arquivos = { ...arquivo("vagas_data.js"), ...arquivo("vagas_detalhes.js") };
+    const nav = performance.getEntriesByType("navigation")[0];
+    if (nav) T.pagina = { "HTML (ms)": Math.round(nav.responseEnd), "DOM pronto (ms)": Math.round(nav.domContentLoadedEventEnd) };
+    T.vagas = vagas.length;
+    console.groupCollapsed(`Telemetria: lista visível em ${T.etapas["total até a lista aparecer"]} ms`);
+    console.table(T.etapas); console.table(T.arquivos); if (T.pagina) console.table(T.pagina);
+    console.groupEnd();
+    if (!new URLSearchParams(location.search).has("perf")) return;
+    if (!painelPerf) {
+      painelPerf = document.createElement("div");
+      painelPerf.style.cssText = "position:fixed;bottom:12px;left:12px;z-index:9999;background:var(--surface,#fff);color:var(--text,#111);" +
+        "border:1px solid var(--line,#ccc);border-radius:10px;padding:10px 12px;font:12px/1.5 ui-monospace,monospace;" +
+        "box-shadow:0 6px 24px rgba(0,0,0,.18);max-width:92vw";
+      document.body.appendChild(painelPerf);
+    }
+    const linhas = Object.entries({ ...T.etapas, ...T.arquivos, ...T.pagina })
+      .map(([k, v]) => `<tr><td>${esc(k)}</td><td style="text-align:right;padding-left:12px">${esc(v)}</td></tr>`).join("");
+    painelPerf.innerHTML = `<b>Telemetria (${fmt(vagas.length)} vagas)</b><table>${linhas}</table>`;
+  }
 
   // depois que o navegador pinta a tela
   requestAnimationFrame(() => setTimeout(() => {
     performance.mark("pintado");
     medir("4. layout + pintura", "render-fim", "pintado");
     T.etapas["total até a lista aparecer"] = Math.round(performance.now());
-    const rec = performance.getEntriesByType("resource").find(r => r.name.includes("vagas_data.js"));
-    const nav = performance.getEntriesByType("navigation")[0];
-    if (rec) T.arquivo = {
-      "download (ms)": Math.round(rec.responseEnd - rec.requestStart),
-      "transferido (KB)": Math.round(rec.transferSize / 1024),
-      "descompactado (KB)": Math.round(rec.decodedBodySize / 1024),
-      "do cache?": rec.transferSize === 0 && rec.decodedBodySize > 0,
-    };
-    if (nav) T.pagina = { "HTML (ms)": Math.round(nav.responseEnd), "DOM pronto (ms)": Math.round(nav.domContentLoadedEventEnd) };
-    T.vagas = vagas.length;
-    console.groupCollapsed(`Telemetria: lista visível em ${T.etapas["total até a lista aparecer"]} ms`);
-    console.table(T.etapas); if (T.arquivo) console.table(T.arquivo); if (T.pagina) console.table(T.pagina);
-    console.groupEnd();
-    if (new URLSearchParams(location.search).has("perf")) {
-      const linhas = Object.entries({ ...T.etapas, ...T.arquivo, ...T.pagina })
-        .map(([k, v]) => `<tr><td>${esc(k)}</td><td style="text-align:right;padding-left:12px">${esc(v)}</td></tr>`).join("");
-      const div = document.createElement("div");
-      div.style.cssText = "position:fixed;bottom:12px;left:12px;z-index:9999;background:var(--surface,#fff);color:var(--text,#111);" +
-        "border:1px solid var(--line,#ccc);border-radius:10px;padding:10px 12px;font:12px/1.5 ui-monospace,monospace;" +
-        "box-shadow:0 6px 24px rgba(0,0,0,.18);max-width:92vw";
-      div.innerHTML = `<b>Telemetria (${fmt(vagas.length)} vagas)</b><table>${linhas}</table>`;
-      document.body.appendChild(div);
-    }
+    relatorio();
   }, 0));
 })();
 </script>
